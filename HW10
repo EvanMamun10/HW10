@@ -1,0 +1,264 @@
+import random
+
+class Pokemon:
+    def __init__(self, name, types, moves, maxHealth, health, level=1):
+        self.name = name
+        self.types = types
+        self.moves = moves
+        self.maxHealth = maxHealth
+        self.health = health
+        self.level = level
+        self.canUseItem = True
+
+    def level_up(self):
+        self.level = self.level + 1
+        updated_moves = []
+        for i in range(len(self.moves)):
+            move_tuple = self.moves[i]
+            m_name = move_tuple[0]
+            m_dmg = move_tuple[1]
+            m_hit = move_tuple[2]
+            new_dmg = round(m_dmg * 1.2)
+            updated_moves.append((m_name, new_dmg, m_hit))
+        self.moves = updated_moves
+        self.maxHealth = self.maxHealth + 50
+        self.health = self.maxHealth
+        return self.name + " leveled up to level " + str(self.level) + "!"
+
+    def use_item(self, item):
+        if self.canUseItem == True:
+            if item == "Potion":
+                self.health = self.health + 20
+                if self.health > self.maxHealth:
+                    self.health = self.maxHealth
+            elif item == "Max Potion":
+                self.health = self.maxHealth
+            elif item == "Rare Candy":
+                self.level_up()
+            self.canUseItem = False
+            return self.name + " used a " + str(item) + "."
+        else:
+            return self.name + " can't use a " + str(item) + "."
+
+    def attack(self, opponent, moveName):
+        target_move = None
+        for m in self.moves:
+            if m[0] == moveName:
+                target_move = m
+        
+        dmg = target_move[1]
+        chance = target_move[2]
+        
+        if random.random() <= chance:
+            opponent.health = opponent.health - dmg
+            if opponent.health < 0:
+                opponent.health = 0
+            return self.name + " used " + moveName + "!"
+        else:
+            return self.name + " missed with " + moveName + "!"
+
+    def battle(self, opponent, selfMoveName, opponentMoveName):
+        print(self.name + " is battling " + opponent.name + ".")
+        while True:
+            if self.health <= 0:
+                break
+            print(self.attack(opponent, selfMoveName))
+            if opponent.health <= 0:
+                break
+            print(opponent.attack(self, opponentMoveName))
+            if self.health <= 0:
+                break
+        
+        if self.health <= 0:
+            print(self.name + " fainted!")
+            opponent.level_up()
+            return False
+        else:
+            print(opponent.name + " fainted!")
+            self.level_up()
+            return True
+
+    def __eq__(self, other):
+        if self.name == other.name:
+            if self.types == other.types:
+                return True
+        return False
+
+    def __str__(self):
+        return str(self.name) + " - level: " + str(self.level) + ", types: " + str(self.types) + ", health: " + str(self.health)
+
+class Trainer:
+    def __init__(self, name, money, backpack=None, team=None):
+        self.name = name
+        self.money = float(money)
+        if backpack == None:
+            self.backpack = {}
+        else:
+            self.backpack = backpack
+        if team == None:
+            self.team = []
+        else:
+            self.team = team
+
+    def catch_pokemon(self, pokemon):
+        if len(self.team) < 6:
+            self.team.append(pokemon)
+        else:
+            self.team[5] = pokemon
+
+    def trade_pokemon(self, other, index):
+        my_p = self.team[index]
+        their_p = other.team[index]
+        self.team[index] = their_p
+        other.team[index] = my_p
+        return self.name + " traded " + my_p.name + " for " + other.name + "'s " + their_p.name + "."
+
+    def train_pokemon(self, move):
+        total_cost = 0
+        for p in self.team:
+            total_cost = total_cost + 10.0
+        if self.money < total_cost:
+            return "Too expensive!"
+        
+        for p in self.team:
+            has_move = False
+            for m in p.moves:
+                if m[0] == move[0]:
+                    has_move = True
+            if has_move == False:
+                p.moves.append(move)
+                print(p.name + " learned " + move[0] + ".")
+            else:
+                p.level_up()
+            self.money = self.money - 10.0
+        return "Finished training!"
+
+    def add_item(self, item):
+        count = 0
+        for k in self.backpack:
+            count = count + self.backpack[k]
+        if count >= 5:
+            return "Backpack full!"
+        
+        price = 0
+        if item == "Potion":
+            price = 5.0
+        elif item == "Max Potion":
+            price = 10.0
+        elif item == "Rare Candy":
+            price = 15.0
+            
+        if self.money < price:
+            return "Can't afford this item!"
+        
+        self.money = self.money - price
+        if item in self.backpack:
+            self.backpack[item] = self.backpack[item] + 1
+        else:
+            self.backpack[item] = 1
+        return item + " added to the backpack."
+
+    def give_item(self, item, index):
+        found = False
+        for k in self.backpack:
+            if k == item:
+                found = True
+        if found == False:
+            return self.name + " doesn't have a " + item + "!"
+            
+        target_p = self.team[index]
+        res = target_p.use_item(item)
+        if "can't use" in res:
+            return target_p.name + " can't use a " + item + "."
+        
+        self.backpack[item] = self.backpack[item] - 1
+        if self.backpack[item] == 0:
+            self.backpack.pop(item)
+        return self.name + " gave a " + item + " to " + target_p.name + "."
+
+    def __gt__(self, other):
+        s1 = 0
+        for p in self.team:
+            s1 = s1 + p.level
+        s2 = 0
+        for p in other.team:
+            s2 = s2 + p.level
+        return s1 > s2
+
+    def __str__(self):
+        return self.name + " has $" + str(self.money) + "."
+
+class Gym:
+    def __init__(self, gymType, leader):
+        self.gymType = gymType
+        self.leader = leader
+        self.challengers = []
+
+    def enter_gym(self, trainer):
+        self.challengers.append(trainer)
+        return trainer.name + " has entered the " + self.gymType + " gym."
+
+    def leave_gym(self, trainer):
+        for i in range(len(self.challengers)):
+            if self.challengers[i] == trainer:
+                self.challengers.pop(i)
+                break
+        return trainer.name + " has left the " + self.gymType + " gym."
+
+    def greatest_challenger(self):
+        best = self.challengers[0]
+        for i in range(len(self.challengers)):
+            if self.challengers[i] > best:
+                best = self.challengers[i]
+        return best.__str__()
+
+    def boost_pokemon(self):
+        group = []
+        for c in self.challengers:
+            group.append(c)
+        group.append(self.leader)
+        for t in group:
+            for p in t.team:
+                for typ in p.types:
+                    if typ == self.gymType:
+                        p.level_up()
+                        break
+
+    def duel(self, trainer1, trainer2):
+        if len(trainer1.team) < 6 or len(trainer2.team) < 6:
+            return "The trainers need more Pokemon to duel."
+        
+        w1 = 0
+        w2 = 0
+        for i in range(6):
+            p1 = trainer1.team[i]
+            p2 = trainer2.team[i]
+            if p1.battle(p2, p1.moves[0][0], p2.moves[0][0]) == True:
+                w1 = w1 + 1
+            else:
+                w2 = w2 + 1
+        
+        if w1 == w2:
+            return "The duel ends in a tie."
+        
+        if w1 > w2:
+            win_t = trainer1
+            lose_t = trainer2
+        else:
+            win_t = trainer2
+            lose_t = trainer1
+            
+        win_t.money = win_t.money + 10.0
+        if lose_t == self.leader:
+            self.leader = win_t
+            for i in range(len(self.challengers)):
+                if self.challengers[i] == win_t:
+                    self.challengers.pop(i)
+                    break
+        return win_t.name + " won the duel!"
+
+    def __lt__(self, other):
+        return len(self.challengers) < len(other.challengers)
+
+    def __str__(self):
+        return "The leader of the " + self.gymType + " Gym is " + self.leader.name + "!"
